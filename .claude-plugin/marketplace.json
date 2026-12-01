@@ -9,7 +9,7 @@
       "name": "evidence-echo",
       "source": "./plugins/evidence-echo",
       "description": "Claude Code plugin for evidence-based research digests from the sites you follow: keeps only measured results, grades each study's level of evidence, checks quotes and the original study. Ask the evidence over MCP, search the web for studies, get scheduled reports by Telegram or email. Templates: SEO, AI coding, A/B testing, exercise science.",
-      "version": "0.18.2",
+      "version": "0.18.3",
       "category": "research",
       "license": "MIT",
       "homepage": "https://github.com/r-hural/evidence-echo"

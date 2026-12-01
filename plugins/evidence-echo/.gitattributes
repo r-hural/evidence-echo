@@ -1,3 +1,5 @@
 # The MCP launchers run on the user's machine as they are checked out.
 scripts/ev_mcp text eol=lf
-scripts/ev_mcp.cmd text eol=crlf
+# Windows launcher: stored with CRLF bytes and never converted (the plugin directory
+# accepts only eol=lf rules; .bat and .cmd files use -text instead).
+scripts/ev_mcp.cmd -text

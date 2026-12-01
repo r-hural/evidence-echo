@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.3
+
+- **Fix:** the Windows MCP launcher (`scripts/ev_mcp.cmd`) is now stored with Windows line
+  endings and never converted by git, so the plugin passes the plugin directory's line-ending
+  check.
+
 ## 0.18.2
 
 - **Fix:** on Windows, a scheduled run could stop without a trace right after a plugin update,
