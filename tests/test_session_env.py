@@ -380,3 +380,39 @@ def test_hint_ignores_data_dir_inside_plugin_data(tmp_path):
     assert session_env.hint(env, home=tmp_path / "home") == session_env.HINT
     assert (tmp_path / "home" / ".evidence-echo" / "state.json").exists()
     assert not (tmp_path / "plugin-data" / "state.json").exists()
+
+
+# --- the installed launcher copy ----------------------------------------------------------------
+
+def _plugin_with_launcher(tmp_path, text):
+    root = tmp_path / "plugin"
+    (root / "scripts").mkdir(parents=True)
+    (root / "scripts" / "run_due_launcher.py").write_text(text, encoding="utf-8")
+    return root
+
+
+def test_an_installed_launcher_copy_follows_the_plugin(tmp_path):
+    # `schedule install` copies the launcher once; a plugin update must still reach that copy
+    root = _plugin_with_launcher(tmp_path, "new launcher\n")
+    data = tmp_path / "data"
+    (data / "scheduling").mkdir(parents=True)
+    (data / "scheduling" / "run-due.py").write_text("old launcher\n", encoding="utf-8")
+    session_env.refresh_launcher({"CLAUDE_PLUGIN_ROOT": str(root)}, data)
+    assert (data / "scheduling" / "run-due.py").read_text(encoding="utf-8") == "new launcher\n"
+
+
+def test_no_launcher_copy_without_an_install(tmp_path):
+    root = _plugin_with_launcher(tmp_path, "new launcher\n")
+    data = tmp_path / "data"
+    (data / "scheduling").mkdir(parents=True)
+    session_env.refresh_launcher({"CLAUDE_PLUGIN_ROOT": str(root)}, data)
+    assert not (data / "scheduling" / "run-due.py").exists()
+
+
+def test_launcher_copy_kept_when_the_plugin_root_is_unknown(tmp_path):
+    data = tmp_path / "data"
+    (data / "scheduling").mkdir(parents=True)
+    (data / "scheduling" / "run-due.py").write_text("old launcher\n", encoding="utf-8")
+    session_env.refresh_launcher({}, data)
+    session_env.refresh_launcher({"CLAUDE_PLUGIN_ROOT": str(tmp_path / "gone")}, data)
+    assert (data / "scheduling" / "run-due.py").read_text(encoding="utf-8") == "old launcher\n"

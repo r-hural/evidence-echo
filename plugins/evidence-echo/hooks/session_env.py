@@ -185,6 +185,24 @@ def write_runtime(environ, data):
     os.replace(tmp, path)
 
 
+def refresh_launcher(environ, data):
+    """Keep <data>/scheduling/run-due.py (copied once by `schedule install`) equal to this plugin's
+    launcher, so a fixed launcher reaches an installed scheduler without a reinstall. Only when a
+    copy is installed and this plugin's launcher exists."""
+    target = Path(data) / "scheduling" / "run-due.py"
+    root = environ.get("CLAUDE_PLUGIN_ROOT", "").strip()
+    if not root or not target.is_file():
+        return
+    try:
+        source = (Path(root) / "scripts" / "run_due_launcher.py").read_bytes()
+    except OSError:
+        return
+    if target.read_bytes() != source:
+        tmp = target.with_name("run-due.py.tmp")
+        tmp.write_bytes(source)
+        os.replace(tmp, target)
+
+
 def _when(raw):
     try:
         dt = datetime.fromisoformat(raw)
@@ -378,6 +396,10 @@ def main(environ=None, home=None, session_id=None):
         pass
     try:
         write_runtime(environ, _data_dir(environ, home))
+    except Exception:
+        pass
+    try:
+        refresh_launcher(environ, _data_dir(environ, home))
     except Exception:
         pass
     try:

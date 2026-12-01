@@ -40,6 +40,15 @@ class BuildError(Exception):
         self.output = output
 
 
+def _say(message):
+    """A message on stderr that never stops the launcher: under pythonw started by the OS task,
+    sys.stderr is None or wraps an invalid handle (OSError 22), and the build must go on."""
+    try:
+        print(message, file=sys.stderr)
+    except (OSError, ValueError, AttributeError):
+        pass
+
+
 def python_version():
     return tuple(sys.version_info[:2])
 
@@ -146,7 +155,7 @@ def _acquire_lock(lock):
                 pass
             continue
         if not waited:
-            print(WAIT_MESSAGE, file=sys.stderr)
+            _say(WAIT_MESSAGE)
             waited = True
         _sleep(LOCK_POLL_SECONDS)
 
@@ -191,7 +200,7 @@ def ensure_venv(root, plugin):
     _acquire_lock(lock)
     try:
         if needs_build(venv, digest):  # another launcher may have built it while we waited
-            print(SETUP_MESSAGE, file=sys.stderr)
+            _say(SETUP_MESSAGE)
             build(venv, plugin)  # raises BuildError; the stamp is written only on success
             (venv / ".stamp").write_text(digest, encoding="utf-8")
             _remove_other_venvs(root, venv)
@@ -200,8 +209,22 @@ def ensure_venv(root, plugin):
     return venv
 
 
+def _handle(stream):
+    """The OS handle behind one of our streams, or DEVNULL when it has none (pythonw)."""
+    try:
+        return stream.fileno()
+    except (AttributeError, OSError, ValueError):
+        return subprocess.DEVNULL
+
+
 def _passthrough(cmd, env):
-    return subprocess.run(cmd, env=env).returncode
+    # Streams are handed over explicitly: started by pythonw (the OS task) with its output in a
+    # log file, Windows would otherwise give the engine a console of its own and the log stays empty.
+    no_console = os.name == "nt" and Path(sys.executable).name.lower() == "pythonw.exe"
+    return subprocess.run(cmd, env=env, stdin=_handle(sys.stdin), stdout=_handle(sys.stdout),
+                          stderr=_handle(sys.stderr),
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if no_console else 0
+                          ).returncode
 
 
 def run_engine(venv, args, plugin):
@@ -216,8 +239,8 @@ def main(argv=None, plugin=None):
     plugin = PLUGIN_ROOT if plugin is None else plugin
     found = python_version()
     if found < MIN_PYTHON:
-        print("Evidence Echo needs Python 3.11+ (found {}.{} at {})".format(
-            found[0], found[1], sys.executable), file=sys.stderr)
+        _say("Evidence Echo needs Python 3.11+ (found {}.{} at {})".format(
+            found[0], found[1], sys.executable))
         return 2
     root = plugin_data_dir() / "venv"
     try:
@@ -225,8 +248,8 @@ def main(argv=None, plugin=None):
     except BuildError as exc:
         tail = "\n".join(exc.output.strip().splitlines()[-TAIL_LINES:])
         target = venv_dir(root, pyproject_digest(plugin))
-        print("Evidence Echo setup failed: {} did not succeed.\n{}\nManual fallback: {}".format(
-            exc.tool, tail, fallback_command(target, plugin)), file=sys.stderr)
+        _say("Evidence Echo setup failed: {} did not succeed.\n{}\nManual fallback: {}".format(
+            exc.tool, tail, fallback_command(target, plugin)))
         return 3
     return run_engine(venv, args, plugin)
 

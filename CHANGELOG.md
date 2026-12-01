@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.18.2
+
+- **Fix:** on Windows, a scheduled run could stop without a trace right after a plugin update,
+  because the engine could not write its first message. Scheduled runs now always start, write
+  their output to a log in the scheduling folder, and a run that fails shows up in the session
+  start reminder.
+- The plugin description and README now mention asking the evidence, searching for studies and
+  scheduled reports.
+
 ## 0.18.1
 
 - **Fix:** on Windows with Python 3.11, the scheduler could fail to record where `claude` is

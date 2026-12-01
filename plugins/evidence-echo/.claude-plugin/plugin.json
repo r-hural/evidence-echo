@@ -1,8 +1,8 @@
 {
   "name": "evidence-echo",
   "displayName": "Evidence Echo",
-  "description": "Claude Code plugin for evidence-based research digests from the feeds you follow: keeps only articles with measured results, grades each study's level of evidence, checks quotes and the original study. Templates for SEO, AI coding, A/B testing and exercise science.",
-  "version": "0.18.1",
+  "description": "Claude Code plugin for evidence-based research digests from the sites you follow: keeps only measured results, grades each study's level of evidence, checks quotes and the original study. Ask the evidence over MCP, search the web for studies, get scheduled reports by Telegram or email. Templates: SEO, AI coding, A/B testing, exercise science.",
+  "version": "0.18.2",
   "author": {
     "name": "r-hural"
   },
@@ -10,7 +10,7 @@
   "repository": "https://github.com/r-hural/evidence-echo",
   "privacyPolicyUrl": "https://github.com/r-hural/evidence-echo/blob/main/PRIVACY.md",
   "license": "MIT",
-  "keywords": ["research", "evidence-based", "levels-of-evidence", "research-digest", "rss", "seo", "seo-experiments", "ab-testing", "ai-coding", "llm-benchmarks", "exercise-science", "obsidian"],
+  "keywords": ["research", "evidence-based", "levels-of-evidence", "research-digest", "rss", "seo", "seo-experiments", "ab-testing", "ai-coding", "llm-benchmarks", "exercise-science", "obsidian", "mcp", "evidence-synthesis", "scheduled-reports", "telegram", "email"],
   "skills": "./skills/",
   "agents": [
     "./agents/skeptic.md",

@@ -274,6 +274,54 @@ def test_engine_exit_code_propagates(plugin, root, venv, monkeypatch):
     assert ev.main(["status"], plugin=plugin) == 7
 
 
+class BrokenStream:
+    """sys.stderr of pythonw started by the OS task: a wrapper whose handle is invalid."""
+
+    def write(self, text):
+        raise OSError(22, "Invalid argument")
+
+    def flush(self):
+        raise OSError(22, "Invalid argument")
+
+
+def test_a_broken_stderr_never_stops_the_build(plugin, root, venv, monkeypatch):
+    monkeypatch.setattr(sys, "stderr", BrokenStream())
+    monkeypatch.setattr(ev, "_run", FakeRun())
+    monkeypatch.setattr(ev, "_find_uv", lambda: None)
+    assert ev.ensure_venv(root, plugin) == venv
+    assert (venv / ".stamp").read_text(encoding="utf-8") == _digest(plugin)
+
+
+def test_a_missing_stderr_never_stops_the_build_failure_message(plugin, root, monkeypatch):
+    monkeypatch.setenv("EV_ECHO_PLUGIN_DATA", str(root.parent))
+    monkeypatch.setattr(sys, "stderr", BrokenStream())
+    monkeypatch.setattr(ev, "_find_uv", lambda: None)
+    monkeypatch.setattr(ev, "_run", FakeRun(fail_on="pip"))
+    assert ev.main(["status"], plugin=plugin) == 3
+
+
+def test_the_engine_writes_to_the_launchers_own_streams(tmp_path, monkeypatch):
+    # started by pythonw with its output in a log file: Windows gives a console child that is not
+    # handed the streams a console of its own, so the engine's output never reached the log
+    seen = {}
+    monkeypatch.setattr(ev.subprocess, "run", lambda cmd, **kw: seen.update(kw) or subprocess.CompletedProcess(cmd, 0))
+    with open(tmp_path / "out.log", "w") as out, open(tmp_path / "in.txt", "w+") as inp:
+        monkeypatch.setattr(sys, "stdout", out)
+        monkeypatch.setattr(sys, "stderr", out)
+        monkeypatch.setattr(sys, "stdin", inp)
+        assert ev._passthrough(["engine"], {}) == 0
+        assert seen["stdout"] == seen["stderr"] == out.fileno() and seen["stdin"] == inp.fileno()
+
+
+def test_the_engine_gets_devnull_for_streams_the_launcher_lacks(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(ev.subprocess, "run", lambda cmd, **kw: seen.update(kw) or subprocess.CompletedProcess(cmd, 0))
+    for name in ("stdin", "stdout", "stderr"):
+        monkeypatch.setattr(sys, name, None)
+    ev._passthrough(["engine"], {})
+    assert seen["stdin"] == seen["stdout"] == seen["stderr"] == subprocess.DEVNULL
+
+
 def test_build_failure_exits_3_then_retries(plugin, root, venv, monkeypatch, capsys):
     monkeypatch.setenv("EV_ECHO_PLUGIN_DATA", str(root.parent))
     monkeypatch.setattr(ev, "_find_uv", lambda: None)

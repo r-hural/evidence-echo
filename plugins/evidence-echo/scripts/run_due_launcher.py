@@ -43,12 +43,39 @@ def main():
     env["EV_ECHO_DATA_DIR"] = str(DATA_DIR)
     if runtime.get("plugin_data"):
         env["EV_ECHO_PLUGIN_DATA"] = runtime["plugin_data"]
+    # The engine's output goes to launcher.log (the last wake only): under pythonw the inherited
+    # stdout/stderr are invalid handles, and the first write to them killed the engine unseen.
+    log_path = HERE / "launcher.log"
     try:
-        subprocess.run([sys.executable, str(ev), "run-due"], env=env, check=False,
-                       stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        log = open(log_path, "w", encoding="utf-8")
+    except OSError:
+        log = None
+    try:
+        code = subprocess.run([sys.executable, str(ev), "run-due"], env=env, check=False,
+                              stdin=subprocess.DEVNULL, stdout=log or subprocess.DEVNULL,
+                              stderr=subprocess.STDOUT,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode
     except OSError as exc:
         _log_failure(f"could not start the engine: {exc}")
+        return 0
+    finally:
+        if log:
+            log.close()
+    if code != 0:
+        _log_failure(f"the engine stopped with exit code {code}: {_last_line(log_path)}")
     return 0
+
+
+def _last_line(path):
+    """The engine's last words (the build's failure line, a traceback's last line), kept short."""
+    try:
+        lines = [l.strip() for l in path.read_text(encoding="utf-8", errors="replace").splitlines() if l.strip()]
+    except (OSError, AttributeError):
+        return "no output"
+    for line in reversed(lines):
+        if line.startswith("Evidence Echo setup failed") or line.startswith("Evidence Echo needs"):
+            return line[:300]
+    return (lines[-1][:300] if lines else "no output") + f" (see {path.name})"
 
 
 if __name__ == "__main__":

@@ -245,6 +245,34 @@ def test_launcher_runs_the_current_plugin_root(tmp_path):
     assert seen == {"argv": ["run-due"], "data": str(tmp_path / "data"), "plugin_data": "PD"}
 
 
+def _fake_engine(tmp_path, launcher, body):
+    root = tmp_path / "plugin"
+    (root / "scripts").mkdir(parents=True)
+    (root / "scripts" / "ev.py").write_text("import sys\n" + body, encoding="utf-8")
+    (launcher.parent / "runtime.json").write_text(json.dumps({"plugin_root": str(root)}), encoding="utf-8")
+
+
+def test_launcher_logs_an_engine_that_fails_to_start(tmp_path):
+    # e.g. the engine venv build failed: before, the exit code was ignored and nothing was logged
+    launcher = _launcher_copy(tmp_path)
+    _fake_engine(tmp_path, launcher, "print('Evidence Echo setup failed: pip install did not succeed.', file=sys.stderr)\n"
+                                     "sys.exit(3)\n")
+    assert subprocess.run([sys.executable, str(launcher)], capture_output=True).returncode == 0
+    [row] = runlog.read_all(tmp_path / "data")
+    assert row["kind"] == "scheduler" and row["outcome"] == "failed"
+    assert "exit code 3" in row["error"] and "setup failed: pip install" in row["error"]
+
+
+def test_launcher_gives_the_engine_a_log_file_for_its_output(tmp_path):
+    # pythonw has no console: the engine's stdout/stderr must be real files, not the inherited void
+    launcher = _launcher_copy(tmp_path)
+    _fake_engine(tmp_path, launcher, "print('to stderr', file=sys.stderr)\nprint('{\"ran\": []}')\n")
+    assert subprocess.run([sys.executable, str(launcher)], capture_output=True).returncode == 0
+    assert runlog.read_all(tmp_path / "data") == []
+    text = (launcher.parent / "launcher.log").read_text(encoding="utf-8")
+    assert "to stderr" in text and '{"ran": []}' in text
+
+
 def test_stable_python_prefers_the_recorded_interpreter_and_pythonw(tmp_path):
     bin_dir = tmp_path / "py"
     bin_dir.mkdir()

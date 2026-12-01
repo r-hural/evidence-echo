@@ -18,6 +18,9 @@ See what it produces: [sample reports](#sample-reports) below.
 - **Answers questions:** ask about the evidence in any Claude Code session and get the graded
   studies behind the answer; when a topic has little on a question, search the web for studies on
   it, graded the same way, and keep only the ones you want.
+- **Runs on a schedule:** give each topic its own fetch and report schedule (daily, weekly,
+  monthly and more); an OS task runs them, and each report run sends a short summary by
+  Telegram or email with the HTML report attached.
 
 ### In plain words
 
